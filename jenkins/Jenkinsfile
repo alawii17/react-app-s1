@@ -1,30 +1,51 @@
-pipeline {
-    agent {
-        docker {
-            image 'node:lts-buster-slim'
-            args '-p 3000:3000'
-        }
-    }
-    environment {
-        CI = 'true'
-    }
-    stages {
-        stage('Build') {
-            steps {
-                sh 'npm install'
+properties([
+    pipelineTriggers([pollSCM('H/2 * * * *')]),
+    disableConcurrentBuilds()
+])
+
+node {
+    timeout(time: 30, unit: 'MINUTES') {
+        deleteDir()
+        writeFile file: 'log.txt',
+            text: 'Job: ' + env.JOB_NAME + '\nBuild: ' + env.BUILD_NUMBER + '\nURL: ' + env.BUILD_URL + '\n'
+
+        try {
+            stage('Checkout') {
+                checkout scm
+                sh '''#!/bin/bash
+set -euo pipefail
+{
+  echo "=== Checkout ==="
+  git rev-parse HEAD
+  node --version
+  npm --version
+} 2>&1 | tee -a log.txt
+'''
             }
-        }
-        stage('Test') {
-            steps {
-                sh './jenkins/scripts/test.sh'
+
+            withEnv(['CI=true', 'NODE_OPTIONS=--openssl-legacy-provider']) {
+                stage('Build') {
+                    sh '''#!/bin/bash
+set -euo pipefail
+echo "=== Build ===" | tee -a log.txt
+npm ci --legacy-peer-deps --no-audit --no-fund 2>&1 | tee -a log.txt
+npm run build 2>&1 | tee -a log.txt
+'''
+                }
+
+                stage('Test') {
+                    sh '''#!/bin/bash
+set -euo pipefail
+echo "=== Test ===" | tee -a log.txt
+npm test -- --watchAll=false --runInBand 2>&1 | tee -a log.txt
+'''
+                }
             }
-        }
-        stage('Deliver') {
-            steps {
-                sh './jenkins/scripts/deliver.sh'
-                input message: 'Finished using the website? (Click "Proceed" to continue)'
-                sh './jenkins/scripts/kill.sh'
-            }
+        } catch (err) {
+            sh 'echo "Pipeline stopped before successful completion; inspect Jenkins console." >> log.txt'
+            throw err
+        } finally {
+            archiveArtifacts artifacts: 'log.txt', fingerprint: true
         }
     }
 }

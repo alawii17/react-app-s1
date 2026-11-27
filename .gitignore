@@ -57,3 +57,8 @@ typings/
 
 # dotenv environment variables file
 .env
+
+# CI build output and submission evidence
+build/
+bukti-submission/
+submission-cicd.zip
