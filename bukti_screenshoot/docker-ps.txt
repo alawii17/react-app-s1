@@ -1,0 +1,4 @@
+NAMES                    STATUS          PORTS
+reactapp-verify          Up 46 seconds   
+react-app-s1-nginx-1     Up 33 minutes   127.0.0.1:9000->80/tcp
+react-app-s1-jenkins-1   Up 29 minutes   127.0.0.1:49000->8080/tcp
